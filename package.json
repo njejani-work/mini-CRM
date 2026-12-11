@@ -1,5 +1,5 @@
 {
-  "name": "minicrn",
+  "name": "mini-crm",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
@@ -10,14 +10,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/njejani-work/miniCRN.git"
+    "url": "git+https://github.com/njejani-work/mini-crm.git"
   },
   "keywords": [],
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/njejani-work/miniCRN/issues"
+    "url": "https://github.com/njejani-work/mini-crm/issues"
   },
-  "homepage": "https://github.com/njejani-work/miniCRN#readme",
+  "homepage": "https://github.com/njejani-work/mini-crm#readme",
   "private": true,
   "workspaces": [
     "apps/*"
