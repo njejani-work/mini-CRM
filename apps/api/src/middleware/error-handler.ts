@@ -54,6 +54,30 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     return;
   }
 
+  // A record needed for an update or delete was not found
+  if (
+    err instanceof Prisma.PrismaClientKnownRequestError &&
+    err.code === 'P2025'
+  ) {
+    res
+      .status(404)
+      .json({ error: { code: 'NOT_FOUND', message: 'Record not found' } });
+    return;
+  }
+  // A linked record (foreign key) does not exist
+  if (
+    err instanceof Prisma.PrismaClientKnownRequestError &&
+    err.code === 'P2003'
+  ) {
+    res.status(400).json({
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: 'A linked record does not exist',
+      },
+    });
+    return;
+  }
+
   req.log.error({ err }, 'unhandled error');
   res
     .status(500)

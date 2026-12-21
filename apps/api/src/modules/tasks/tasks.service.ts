@@ -94,13 +94,15 @@ export async function updateTask(
   });
 }
 
+// Idempotent: completing a done task (or reopening an open one) changes nothing,
+// so a double-click or a retry keeps the original completion time
 export async function setTaskDone(orgId: string, id: string, done: boolean) {
   await getTask(orgId, id);
-  return prisma.task.update({
-    where: { id },
+  await prisma.task.updateMany({
+    where: { id, organizationId: orgId, doneAt: done ? null : { not: null } },
     data: { doneAt: done ? new Date() : null },
-    include: withLinks,
   });
+  return getTask(orgId, id);
 }
 
 export async function deleteTask(orgId: string, id: string) {

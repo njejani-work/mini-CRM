@@ -1,4 +1,5 @@
 import { prisma } from '../../db.js';
+import { writeAudit } from '../../lib/audit.js';
 import { HttpError } from '../../lib/http-error.js';
 import type {
   CreateCompanyBody,
@@ -34,22 +35,62 @@ export async function getCompany(orgId: string, id: string) {
   return company;
 }
 
-export async function createCompany(orgId: string, body: CreateCompanyBody) {
-  return prisma.company.create({
-    data: { ...body, organizationId: orgId },
+export async function createCompany(
+  orgId: string,
+  actorId: string,
+  body: CreateCompanyBody,
+) {
+  return prisma.$transaction(async (tx) => {
+    const company = await tx.company.create({
+      data: { ...body, organizationId: orgId },
+    });
+    await writeAudit(tx, {
+      orgId,
+      actorId,
+      action: 'create',
+      entity: 'company',
+      entityId: company.id,
+      changes: body,
+    });
+    return company;
   });
 }
 
 export async function updateCompany(
   orgId: string,
+  actorId: string,
   id: string,
   body: UpdateCompanyBody,
 ) {
   await getCompany(orgId, id);
-  return prisma.company.update({ where: { id }, data: body });
+  return prisma.$transaction(async (tx) => {
+    const company = await tx.company.update({ where: { id }, data: body });
+    await writeAudit(tx, {
+      orgId,
+      actorId,
+      action: 'update',
+      entity: 'company',
+      entityId: id,
+      changes: body,
+    });
+    return company;
+  });
 }
 
-export async function deleteCompany(orgId: string, id: string) {
+export async function deleteCompany(
+  orgId: string,
+  actorId: string,
+  id: string,
+) {
   await getCompany(orgId, id);
-  return prisma.company.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await tx.company.delete({ where: { id } });
+    await writeAudit(tx, {
+      orgId,
+      actorId,
+      action: 'delete',
+      entity: 'company',
+      entityId: id,
+    });
+  });
 }

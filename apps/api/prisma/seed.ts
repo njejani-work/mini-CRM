@@ -1,6 +1,7 @@
 // Mini CRM sample data, ported from db/sql/002_seed.sql.
 // Org A: Sahyadri Sales (most data). Org B: Coastal Traders (a little), for isolation tests.
 import { prisma } from '../src/db.js';
+import { hashPassword } from '../src/lib/password.js';
 
 const daysFromNow = (n: number) => new Date(Date.now() + n * 86_400_000);
 const todayAt = (hour: number) => new Date(new Date().setHours(hour, 0, 0, 0));
@@ -13,6 +14,7 @@ const COASTAL = 'aaaaaaaa-0000-4000-8000-000000000222';
 const NAVIN = 'bbbbbbbb-1000-4000-8000-000000000001';
 const PRIYA = 'bbbbbbbb-1000-4000-8000-000000000002';
 const BARUN = 'bbbbbbbb-2000-4000-8000-000000000003';
+const RAVI = 'bbbbbbbb-1000-4000-8000-000000000004'; // a plain member, for role tests
 
 // Companies
 const KAVERI = 'cccccccc-1000-4000-8000-000000000001';
@@ -41,6 +43,9 @@ const ERP = 'eeeeeeee-1000-4000-8000-000000000006';
 const PILOT = 'eeeeeeee-2000-4000-8000-000000000008';
 
 async function main() {
+  // Every seeded user signs in with this password. Development and tests only.
+  const passwordHash = await hashPassword('minicrm-dev-pass');
+
   // Deleting the organizations cascades to every other table, so the seed can be re-run
   await prisma.organization.deleteMany();
 
@@ -59,7 +64,7 @@ async function main() {
         email: 'navin@sahyadri.example',
         name: 'Navin Kulkarni',
         phone: '+919820000001',
-        passwordHash: 'not-a-real-hash',
+        passwordHash: passwordHash,
         role: 'owner',
       },
       {
@@ -68,7 +73,7 @@ async function main() {
         email: 'priya@sahyadri.example',
         name: 'Priya Kulkarni',
         phone: '+919820000002',
-        passwordHash: 'not-a-real-hash',
+        passwordHash: passwordHash,
         role: 'admin',
       },
       {
@@ -77,8 +82,17 @@ async function main() {
         email: 'barun@coastal.example',
         name: 'Barun Kulkarni',
         phone: '+919820000003',
-        passwordHash: 'not-a-real-hash',
+        passwordHash: passwordHash,
         role: 'owner',
+      },
+      {
+        id: RAVI,
+        organizationId: SAHYADRI,
+        email: 'ravi@sahyadri.example',
+        name: 'Ravi Deshpande',
+        phone: '+919820000004',
+        passwordHash: passwordHash,
+        role: 'member',
       },
     ],
   });

@@ -5,7 +5,7 @@ export const notFound: RequestHandler = (req, _res, next) => {
   next(
     new HttpError(
       404,
-      'Route_Not_Found',
+      'ROUTE_NOT_FOUND',
       `No route for ${req.method} ${req.path}`,
     ),
   );

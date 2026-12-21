@@ -1,4 +1,5 @@
 import { prisma } from '../../db.js';
+import { writeAudit } from '../../lib/audit.js';
 import { HttpError } from '../../lib/http-error.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type {
@@ -60,22 +61,64 @@ async function checkLinks(orgId: string, body: UpdateContactBody) {
   }
 }
 
-export async function createContact(orgId: string, body: CreateContactBody) {
+export async function createContact(
+  orgId: string,
+  actorId: string,
+  body: CreateContactBody,
+) {
   await checkLinks(orgId, body);
-  return prisma.contact.create({ data: { ...body, organizationId: orgId } });
+  return prisma.$transaction(async (tx) => {
+    const contact = await tx.contact.create({
+      data: { ...body, organizationId: orgId },
+    });
+    await writeAudit(tx, {
+      orgId,
+      actorId,
+      action: 'create',
+      entity: 'contact',
+      entityId: contact.id,
+      changes: body,
+    });
+    return contact;
+  });
 }
 
 export async function updateContact(
   orgId: string,
+  actorId: string,
   id: string,
   body: UpdateContactBody,
 ) {
   await getContact(orgId, id);
   await checkLinks(orgId, body);
-  return prisma.contact.update({ where: { id }, data: body });
+  return prisma.$transaction(async (tx) => {
+    const contact = await tx.contact.update({ where: { id }, data: body });
+    await writeAudit(tx, {
+      orgId,
+      actorId,
+      action: 'update',
+      entity: 'contact',
+      entityId: id,
+      changes: body,
+    });
+    return contact;
+  });
 }
 
-export async function deleteContact(orgId: string, id: string) {
+export async function deleteContact(
+  orgId: string,
+  actorId: string,
+  id: string,
+) {
   await getContact(orgId, id);
-  await prisma.contact.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await tx.contact.delete({ where: { id } });
+    await writeAudit(tx, {
+      orgId,
+      actorId,
+      action: 'delete',
+      entity: 'contact',
+      entityId: id,
+    });
+  });
 }

@@ -30,7 +30,7 @@ export async function ensureDeal(orgId: string, id: string) {
 
 export async function ensureUser(orgId: string, id: string) {
   const found = await prisma.user.findFirst({
-    where: { id, organizationId: orgId },
+    where: { id, organizationId: orgId, deactivatedAt: null }, // removed users can't be assigned
     select: { id: true },
   });
   if (!found) throw new HttpError(404, 'NOT_FOUND', 'User not found');

@@ -47,16 +47,16 @@ export const getActivity = findActivity;
 
 export async function createActivity(
   orgId: string,
-  authorId: string | undefined,
+  authorId: string,
   body: CreateActivityBody,
 ) {
   // Until Phase 3 adds logins, the author comes from the x-user-id header
-  if (!authorId)
-    throw new HttpError(
-      401,
-      'NO_USER',
-      'Send the acting user in the x-user-id header',
-    );
+  // if (!authorId)
+  //   throw new HttpError(
+  //     401,
+  //     'NO_USER',
+  //     'Send the acting user in the x-user-id header',
+  //   );
   await ensureUser(orgId, authorId);
   if (body.contactId) await ensureContact(orgId, body.contactId);
   if (body.dealId) await ensureDeal(orgId, body.dealId);

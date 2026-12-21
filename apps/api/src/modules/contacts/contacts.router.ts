@@ -36,17 +36,17 @@ contactsRouter.get('/:id/activities', async (req, res) => {
 
 contactsRouter.post('/', async (req, res) => {
   const body = CreateContactBody.parse(req.body);
-  res.status(201).json(await createContact(req.orgId, body));
+  res.status(201).json(await createContact(req.orgId, req.userId, body));
 });
 
 contactsRouter.patch('/:id', async (req, res) => {
   const { id } = ContactIdParams.parse(req.params);
   const body = UpdateContactBody.parse(req.body);
-  res.json(await updateContact(req.orgId, id, body));
+  res.json(await updateContact(req.orgId, req.userId, id, body));
 });
 
 contactsRouter.delete('/:id', async (req, res) => {
   const { id } = ContactIdParams.parse(req.params);
-  await deleteContact(req.orgId, id);
+  await deleteContact(req.orgId, req.userId, id);
   res.status(204).end();
 });

@@ -1,5 +1,6 @@
 import { prisma } from '../../db.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { writeAudit } from '../../lib/audit.js';
 import { HttpError } from '../../lib/http-error.js';
 import {
   ensureCompany,
@@ -80,35 +81,76 @@ async function checkLinks(orgId: string, body: UpdateDealBody) {
   if (body.ownerId) await ensureUser(orgId, body.ownerId);
 }
 
-export async function createDeal(orgId: string, body: CreateDealBody) {
+export async function createDeal(
+  orgId: string,
+  actorId: string,
+  body: CreateDealBody,
+) {
   await checkLinks(orgId, body);
-  const deal = await prisma.deal.create({
-    data: {
-      ...body,
-      expectedClose: toDate(body.expectedClose),
-      organizationId: orgId,
-    },
-    include: withLinks,
+  const deal = await prisma.$transaction(async (tx) => {
+    const created = await tx.deal.create({
+      data: {
+        ...body,
+        expectedClose: toDate(body.expectedClose),
+        organizationId: orgId,
+      },
+      include: withLinks,
+    });
+    await writeAudit(tx, {
+      orgId,
+      actorId,
+      action: 'create',
+      entity: 'deal',
+      entityId: created.id,
+      changes: body,
+    });
+    return created;
   });
   return toJson(deal);
 }
 
 export async function updateDeal(
   orgId: string,
+  actorId: string,
   id: string,
   body: UpdateDealBody,
 ) {
-  await findDeal(orgId, id);
+  const before = await findDeal(orgId, id);
   await checkLinks(orgId, body);
-  const deal = await prisma.deal.update({
-    where: { id },
-    data: { ...body, expectedClose: toDate(body.expectedClose) },
-    include: withLinks,
+  const deal = await prisma.$transaction(async (tx) => {
+    const updated = await tx.deal.update({
+      where: { id },
+      data: { ...body, expectedClose: toDate(body.expectedClose) },
+      include: withLinks,
+    });
+    // A stage change records where it moved from, so the history reads "lead → won"
+    const changes =
+      body.stage && body.stage !== before.stage
+        ? { ...body, stage: { from: before.stage, to: body.stage } }
+        : body;
+    await writeAudit(tx, {
+      orgId,
+      actorId,
+      action: 'update',
+      entity: 'deal',
+      entityId: id,
+      changes,
+    });
+    return updated;
   });
   return toJson(deal);
 }
 
-export async function deleteDeal(orgId: string, id: string) {
+export async function deleteDeal(orgId: string, actorId: string, id: string) {
   await findDeal(orgId, id);
-  await prisma.deal.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await tx.deal.delete({ where: { id } });
+    await writeAudit(tx, {
+      orgId,
+      actorId,
+      action: 'delete',
+      entity: 'deal',
+      entityId: id,
+    });
+  });
 }

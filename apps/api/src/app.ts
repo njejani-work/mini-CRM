@@ -1,31 +1,45 @@
-import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import swaggerUi from 'swagger-ui-express';
+import { config } from './config.js';
+import { buildOpenApiDocument } from './docs/openapi.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { notFound } from './middleware/not-found.js';
-import { devOrgContext } from './middleware/dev-org-context.js';
-import { config } from './config.js';
+import { requireAuth } from './middleware/require-auth.js';
+import { requireCsrf } from './middleware/require-csrf.js';
 import { activitiesRouter } from './modules/activities/activities.router.js';
 import { auditLogsRouter } from './modules/audit-logs/audit-logs.router.js';
+import { authRouter } from './modules/auth/auth.router.js';
 import { companiesRouter } from './modules/companies/companies.router.js';
 import { contactsRouter } from './modules/contacts/contacts.router.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.router.js';
 import { dealsRouter } from './modules/deals/deals.router.js';
+import { invitationsRouter } from './modules/invitations/invitations.router.js';
 import { tasksRouter } from './modules/tasks/tasks.router.js';
-import swaggerUi from 'swagger-ui-express';
-import { buildOpenApiDocument } from './docs/openapi.js';
+import { teamRouter } from './modules/team/team.router.js';
 
 export const app = express();
+
+// Behind the production proxy, trust exactly one hop so req.ip is the real client
+if (config.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 app.use(helmet());
+// Only the React app may call the API from a browser, with cookies
+app.use(cors({ origin: config.WEB_ORIGIN, credentials: true }));
 app.use(express.json({ limit: '100kb' }));
+app.use(cookieParser());
 app.use(pinoHttp({ enabled: config.NODE_ENV !== 'test' }));
 
-//Public: no workspace needed
+// Public: no sign-in needed
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-//Everything below needs a workspace context
 // API docs, development only
 if (config.NODE_ENV !== 'production') {
   const openApiDoc = buildOpenApiDocument();
@@ -35,19 +49,20 @@ if (config.NODE_ENV !== 'production') {
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDoc));
 }
 
-app.use('/api', devOrgContext);
+// Public: sign up, log in, log out, invitations, password reset
+app.use('/api/auth', authRouter);
+
+// Everything below needs a signed-in user, and a CSRF token on every change
+app.use('/api', requireAuth, requireCsrf);
 app.use('/api/companies', companiesRouter);
 app.use('/api/contacts', contactsRouter);
 app.use('/api/deals', dealsRouter);
 app.use('/api/activities', activitiesRouter);
 app.use('/api/tasks', tasksRouter);
 app.use('/api/dashboard', dashboardRouter);
+app.use('/api/team', teamRouter);
+app.use('/api/invitations', invitationsRouter);
 app.use('/api/audit-logs', auditLogsRouter);
-
-//Temporary route to see it working
-app.get('/api/whoami', (req, res) => {
-  res.json({ orgId: req.orgId, userId: req.userId });
-});
 
 app.use(notFound); // nothing matched: create a 404 error
 app.use(errorHandler); // every error leaves through here

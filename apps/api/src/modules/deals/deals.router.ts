@@ -37,24 +37,24 @@ dealsRouter.get('/:id/activities', async (req, res) => {
 
 dealsRouter.post('/', async (req, res) => {
   const body = CreateDealBody.parse(req.body);
-  res.status(201).json(await createDeal(req.orgId, body));
+  res.status(201).json(await createDeal(req.orgId, req.userId, body));
 });
 
 dealsRouter.patch('/:id', async (req, res) => {
   const { id } = DealIdParams.parse(req.params);
   const body = UpdateDealBody.parse(req.body);
-  res.json(await updateDeal(req.orgId, id, body));
+  res.json(await updateDeal(req.orgId, req.userId, id, body));
 });
 
 // Pipeline board: drag a deal to another column
 dealsRouter.patch('/:id/stage', async (req, res) => {
   const { id } = DealIdParams.parse(req.params);
   const { stage } = MoveStageBody.parse(req.body);
-  res.json(await updateDeal(req.orgId, id, { stage }));
+  res.json(await updateDeal(req.orgId, req.userId, id, { stage }));
 });
 
 dealsRouter.delete('/:id', async (req, res) => {
   const { id } = DealIdParams.parse(req.params);
-  await deleteDeal(req.orgId, id);
+  await deleteDeal(req.orgId, req.userId, id);
   res.status(204).end();
 });

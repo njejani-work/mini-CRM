@@ -3,7 +3,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { skipTake } from '../../lib/pagination.js';
 import type { ListAuditLogsQuery } from './audit-logs.schema.js';
 
-// Read-only for now. Phase 3 adds writing entries automatically and limits reading to admins.
+// Entries are written by the services (lib/audit.ts); reading is limited to owners and admins
 export async function listAuditLogs(orgId: string, query: ListAuditLogsQuery) {
   const where: Prisma.AuditLogWhereInput = {
     organizationId: orgId,
