@@ -1,0 +1,254 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  owner
+  admin
+  member
+
+  @@map("user_role")
+}
+
+enum DealStage {
+  lead
+  qualified
+  proposal
+  won
+  lost
+
+  @@map("deal_stage")
+}
+
+enum ActivityType {
+  note
+  call
+  email
+  meeting
+
+  @@map("activity_type")
+}
+
+model Organization {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  users       User[]
+  companies   Company[]
+  contacts    Contact[]
+  deals       Deal[]
+  activities  Activity[]
+  tasks       Task[]
+  auditLogs   AuditLog[]
+  invitations Invitation[]
+
+  @@map("organizations")
+}
+
+model User {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  email          String       @unique
+  phone          String?      @db.VarChar(16)
+  passwordHash   String       @map("password_hash")
+  role           UserRole     @default(member)
+  // Set when an owner or admin removes someone: they can no longer sign in,
+  // but their name stays on the activities and audit entries they wrote
+  deactivatedAt  DateTime?    @map("deactivated_at") @db.Timestamptz
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  ownedContacts Contact[]
+  ownedDeals    Deal[]
+  activities    Activity[]
+  tasks         Task[]
+  auditLogs     AuditLog[]
+  sessions      Session[]
+  sentInvites   Invitation[]
+  resetTokens   PasswordResetToken[]
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+model Company {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  website        String?
+  industry       String?
+  gstin          String?      @db.VarChar(15)
+  city           String?
+  state          String?
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  contacts Contact[]
+  deals    Deal[]
+
+  @@unique([organizationId, gstin])
+  @@index([organizationId, name])
+  @@map("companies")
+}
+
+model Contact {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  companyId      String?      @map("company_id") @db.Uuid
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  firstName      String       @map("first_name")
+  lastName       String?      @map("last_name")
+  email          String?
+  phone          String?      @db.VarChar(16)
+  ownerId        String?      @map("owner_id") @db.Uuid
+  owner          User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  deals      Deal[]
+  activities Activity[]
+  tasks      Task[]
+
+  @@index([organizationId, lastName, firstName])
+  @@index([organizationId, email])
+  @@index([companyId])
+  @@map("contacts")
+}
+
+model Deal {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  companyId      String?      @map("company_id") @db.Uuid
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  contactId      String?      @map("contact_id") @db.Uuid
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  title          String
+  valuePaise     BigInt       @default(0) @map("value_paise")
+  stage          DealStage    @default(lead)
+  expectedClose  DateTime?    @map("expected_close") @db.Date
+  ownerId        String?      @map("owner_id") @db.Uuid
+  owner          User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  activities Activity[]
+  tasks      Task[]
+
+  @@index([organizationId, stage])
+  @@index([organizationId, expectedClose])
+  @@index([companyId])
+  @@map("deals")
+}
+
+model Activity {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type           ActivityType
+  body           String
+  occurredAt     DateTime     @default(now()) @map("occurred_at") @db.Timestamptz
+  contactId      String?      @map("contact_id") @db.Uuid
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  dealId         String?      @map("deal_id") @db.Uuid
+  deal           Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  authorId       String       @map("author_id") @db.Uuid
+  author         User         @relation(fields: [authorId], references: [id])
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId, contactId, occurredAt])
+  @@index([organizationId, dealId, occurredAt])
+  @@map("activities")
+}
+
+model Task {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  dueAt          DateTime?    @map("due_at") @db.Timestamptz
+  doneAt         DateTime?    @map("done_at") @db.Timestamptz
+  assigneeId     String?      @map("assignee_id") @db.Uuid
+  assignee       User?        @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  contactId      String?      @map("contact_id") @db.Uuid
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  dealId         String?      @map("deal_id") @db.Uuid
+  deal           Deal?        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([organizationId, assigneeId, dueAt])
+  @@map("tasks")
+}
+
+model AuditLog {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorId        String?      @map("actor_id") @db.Uuid
+  actor          User?        @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action         String
+  entity         String
+  entityId       String       @map("entity_id") @db.Uuid
+  changes        Json?
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId, entity, entityId])
+  @@index([organizationId, createdAt])
+  @@map("audit_logs")
+}
+
+model Session {
+  // SHA-256 of the token in the cookie, so a database leak can't be used to log in
+  id        String   @id
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  csrfToken String   @map("csrf_token")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Invitation {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  role           UserRole     @default(member)
+  tokenHash      String       @unique @map("token_hash")
+  invitedById    String?      @map("invited_by_id") @db.Uuid
+  invitedBy      User?        @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+  expiresAt      DateTime     @map("expires_at") @db.Timestamptz
+  acceptedAt     DateTime?    @map("accepted_at") @db.Timestamptz
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId])
+  @@map("invitations")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}

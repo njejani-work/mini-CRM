@@ -1,0 +1,153 @@
+// Mini CRM data model. India: amounts in INR, stored as whole paise.
+Project mini_crm {
+  database_type: 'PostgreSQL'
+  Note: 'Every table except organizations has organization_id. Rs 1 = 100 paise, so Rs 1,50,000 is stored as 15000000.'
+}
+
+Enum user_role {
+  owner
+  admin
+  member
+}
+
+Enum deal_stage {
+  lead
+  qualified
+  proposal
+  won
+  lost
+}
+
+Enum activity_type {
+  note
+  call
+  email
+  meeting
+}
+
+Table organizations {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name text [not null]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table users {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organization_id uuid [not null, ref: > organizations.id]
+  email text [not null, unique]
+  name text [not null]
+  phone text [note: 'International format, e.g. +919876543210']
+  password_hash text [not null]
+  role user_role [not null, default: 'member']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    organization_id
+  }
+}
+
+Table companies {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organization_id uuid [not null, ref: > organizations.id]
+  name text [not null]
+  website text
+  industry text
+  gstin varchar(15) [note: 'GST number, 15 characters, optional']
+  city text
+  state text [note: 'Indian state or union territory']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organization_id, name)
+    (organization_id, gstin) [unique]
+  }
+}
+
+Table contacts {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organization_id uuid [not null, ref: > organizations.id]
+  company_id uuid [ref: > companies.id, note: 'Optional: a contact may have no company']
+  first_name text [not null]
+  last_name text
+  email text
+  phone text [note: 'International format, e.g. +919876543210']
+  owner_id uuid [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organization_id, last_name, first_name)
+    (organization_id, email)
+  }
+}
+
+Table deals {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organization_id uuid [not null, ref: > organizations.id]
+  company_id uuid [ref: > companies.id]
+  contact_id uuid [ref: > contacts.id]
+  title text [not null]
+  value_paise bigint [not null, default: 0, note: 'INR in paise, never negative']
+  stage deal_stage [not null, default: 'lead']
+  expected_close date
+  owner_id uuid [ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organization_id, stage)
+    (organization_id, expected_close)
+  }
+}
+
+Table activities {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organization_id uuid [not null, ref: > organizations.id]
+  type activity_type [not null]
+  body text [not null]
+  occurred_at timestamptz [not null, default: `now()`]
+  contact_id uuid [ref: > contacts.id]
+  deal_id uuid [ref: > deals.id]
+  author_id uuid [not null, ref: > users.id]
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organization_id, contact_id, occurred_at)
+    (organization_id, deal_id, occurred_at)
+  }
+}
+
+Table tasks {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organization_id uuid [not null, ref: > organizations.id]
+  title text [not null]
+  due_at timestamptz
+  done_at timestamptz [note: 'Empty while the task is open']
+  assignee_id uuid [ref: > users.id]
+  contact_id uuid [ref: > contacts.id]
+  deal_id uuid [ref: > deals.id]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organization_id, assignee_id, due_at)
+  }
+}
+
+Table audit_logs {
+  id uuid [pk, default: `gen_random_uuid()`]
+  organization_id uuid [not null, ref: > organizations.id]
+  actor_id uuid [ref: > users.id]
+  entity text [not null, note: 'For example: deal, contact']
+  entity_id uuid [not null]
+  action text [not null, note: 'create, update or delete']
+  changes jsonb [note: 'Old and new values of the changed fields']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (organization_id, entity, entity_id)
+    (organization_id, created_at)
+  }
+}

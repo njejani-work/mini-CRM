@@ -1,4 +1,4 @@
-# miniCRN
+# mini-CRM
 
 Status:under development
 

@@ -1,0 +1,40 @@
+@base = http://localhost:4000/api
+@org = aaaaaaaa-0000-4000-8000-000000000111
+
+### List companies
+GET {{base}}/companies?q=agro
+x-org-id: {{org}}
+
+### Create a company
+POST {{base}}/companies
+x-org-id: {{org}}
+Content-Type: application/json
+
+{ "name": "Deccan Ceramics", "city": "Hyderabad", "state": "Telangana" }
+
+### Create (expect 201; organizationId is ignored)
+POST {{base}}/companies
+x-org-id: {{org}}
+Content-Type: application/json
+
+{ "name": "  Deccan Ceramics ", "city": "Hyderabad", "state": "Telangana", "organizationId": "aaaaaaaa-0000-4000-8000-000000000222" }
+
+### Empty name (expect 400)
+POST {{base}}/companies
+x-org-id: {{org}}
+Content-Type: application/json
+
+{ "name": "" }
+
+### Duplicate GSTIN, lowercase (expect 409)
+POST {{base}}/companies
+x-org-id: {{org}}
+Content-Type: application/json
+
+{ "name": "Copy of Kaveri", "gstin": "27aaack1234a1z5" }
+
+### 
+GET {{base}}/dashboard
+x-org-id: {{org}}
+Content-Type: application/json
+
