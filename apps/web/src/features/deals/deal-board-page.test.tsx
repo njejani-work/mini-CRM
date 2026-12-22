@@ -111,4 +111,53 @@ describe('Deal board', () => {
       within(column('Won')).queryByText('Packaging line'),
     ).not.toBeInTheDocument();
   });
+
+  // Found by the end-to-end test: two quick moves were sent at the same time, so the server
+  // could apply them in the wrong order and record the second move as "Lead → Won"
+  it('sends quick successive moves one at a time, in order', async () => {
+    const d = deal('Cold storage sensors', 'lead');
+    const deals = [d];
+    let inFlight = 0;
+    let mostAtOnce = 0;
+    const applied: string[] = [];
+    server.use(
+      http.get('/api/deals', ({ request }) => {
+        const stage = new URL(request.url).searchParams.get('stage');
+        return HttpResponse.json(page(deals.filter((x) => x.stage === stage)));
+      }),
+      http.patch('/api/deals/:id/stage', async ({ request }) => {
+        const { stage } = (await request.json()) as { stage: DealStage };
+        inFlight++;
+        mostAtOnce = Math.max(mostAtOnce, inFlight);
+        await delay(200);
+        applied.push(`${d.stage} → ${stage}`); // what the server would write to the audit log
+        d.stage = stage;
+        inFlight--;
+        return HttpResponse.json(d);
+      }),
+    );
+    const { user } = renderApp('/deals');
+    await within(
+      await screen.findByRole('region', { name: 'Lead' }),
+    ).findByText('Cold storage sensors');
+
+    await user.selectOptions(
+      screen.getByLabelText('Stage of Cold storage sensors'),
+      'qualified',
+    );
+    await within(column('Qualified')).findByText('Cold storage sensors');
+    await user.selectOptions(
+      screen.getByLabelText('Stage of Cold storage sensors'),
+      'won',
+    );
+
+    await waitFor(() => expect(applied).toHaveLength(2));
+    expect(mostAtOnce).toBe(1);
+    expect(applied).toEqual(['lead → qualified', 'qualified → won']);
+    await waitFor(() =>
+      expect(
+        within(column('Won')).getByText('Cold storage sensors'),
+      ).toBeInTheDocument(),
+    );
+  });
 });

@@ -1,0 +1,91 @@
+# Runs on every pull request and on every push to main.
+# A pull request can be merged only when both jobs pass (see the branch rules in 6.4).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A new push to the same branch cancels the run still going for the old one
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # A throwaway PostgreSQL for this run only, like Docker Compose on your machine
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: minicrm
+          POSTGRES_PASSWORD: minicrm
+          POSTGRES_DB: minicrm_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U minicrm -d minicrm_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm # reuse downloaded packages between runs
+
+      - name: Install
+        run: npm ci
+
+      # The .env files are not in Git, so create them for this run. They point at the service above.
+      - name: Test database settings
+        run: |
+          printf 'NODE_ENV=test\nDATABASE_URL=postgresql://minicrm:minicrm@localhost:5432/minicrm_test\n' > apps/api/.env.test
+          cp apps/api/.env.test apps/api/.env
+
+      - name: Generate the Prisma client
+        working-directory: apps/api
+        run: npx prisma generate --config prisma7.config.ts
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: |
+          npm run typecheck -w apps/api
+          npm run typecheck -w apps/web
+          npm run typecheck -w apps/e2e
+
+      - name: API tests with coverage thresholds
+        run: npm run test:coverage -w apps/api
+
+      - name: Web component tests
+        run: npm test -w apps/web
+
+      - name: Install Playwright's browser
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm test -w apps/e2e
+
+      # On failure, keep the report with its screenshots, videos and traces for 7 days
+      - name: Keep the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/e2e/playwright-report
+          retention-days: 7
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      # Proves the production image still builds; the host builds its own copy when deploying
+      - name: Build the production image
+        run: docker build -t minicrm:${{ github.sha }} .

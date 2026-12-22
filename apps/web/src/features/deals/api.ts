@@ -81,6 +81,10 @@ export const boardKey = (stage: DealStage, ownerId?: string) =>
 export function useMoveDeal(ownerId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    // Mutations with the same scope run one after another, never side by side. Without this,
+    // two quick moves race: the server may apply them out of order, leave the deal in the
+    // wrong column and write the wrong "from" stage in the audit log.
+    scope: { id: 'move-deal' },
     mutationFn: ({ deal, to }: { deal: Deal; to: DealStage }) =>
       api.patch<Deal>(`/deals/${deal.id}/stage`, { stage: to }),
     onMutate: async ({ deal, to }) => {
