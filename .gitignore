@@ -37,3 +37,6 @@ Thumbs.db
 Claude outputs/
 apps/api/.claude/skills/prisma-*
 apps/api/.windsurf/skills/prisma-*
+
+# Playwright saved sign-ins (session cookies)
+.auth/

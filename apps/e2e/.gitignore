@@ -1,0 +1,4 @@
+# Playwright output: reports, traces, videos, and the saved sign-in cookie
+test-results/
+playwright-report/
+.auth/
