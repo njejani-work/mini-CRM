@@ -20,12 +20,13 @@ import { dealsRouter } from './modules/deals/deals.router.js';
 import { invitationsRouter } from './modules/invitations/invitations.router.js';
 import { tasksRouter } from './modules/tasks/tasks.router.js';
 import { teamRouter } from './modules/team/team.router.js';
+import { serveWebApp } from './web-app.js';
 
 export const app = express();
 
-// Behind the production proxy, trust exactly one hop so req.ip is the real client
+// Behind the host's proxy, trust that many hops (TRUST_PROXY, default 1) so req.ip is the real client
 if (config.NODE_ENV === 'production') {
-  app.set('trust proxy', 1);
+  app.set('trust proxy', config.TRUST_PROXY);
 }
 
 app.use(helmet());
@@ -33,7 +34,13 @@ app.use(helmet());
 app.use(cors({ origin: config.WEB_ORIGIN, credentials: true }));
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
-app.use(pinoHttp({ enabled: config.NODE_ENV !== 'test' }));
+app.use(
+  pinoHttp({
+    enabled: config.NODE_ENV !== 'test',
+    // The address rate limits use. After deploying, check it shows your own IP, not the host's proxy
+    customProps: (req) => ({ clientIp: (req as express.Request).ip }),
+  }),
+);
 
 // Public: no sign-in needed
 app.get('/api/health', (_req, res) => {
@@ -63,6 +70,9 @@ app.use('/api/dashboard', dashboardRouter);
 app.use('/api/team', teamRouter);
 app.use('/api/invitations', invitationsRouter);
 app.use('/api/audit-logs', auditLogsRouter);
+
+// Production: the React app's pages and files (does nothing in development)
+serveWebApp(app);
 
 app.use(notFound); // nothing matched: create a 404 error
 app.use(errorHandler); // every error leaves through here
