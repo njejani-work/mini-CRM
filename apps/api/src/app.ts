@@ -35,9 +35,11 @@ app.use(cors({ origin: config.WEB_ORIGIN, credentials: true }));
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 app.use(
-  pinoHttp({
+    pinoHttp({
     enabled: config.NODE_ENV !== 'test',
-    // The address rate limits use. After deploying, check it shows your own IP, not the host's proxy
+    redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'res.headers["set-cookie"]'],  // add
+    autoLogging: { ignore: (req) => req.url === '/api/health' },                                                              // add
+    // The address rate limits use. ...
     customProps: (req) => ({ clientIp: (req as express.Request).ip }),
   }),
 );
