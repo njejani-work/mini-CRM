@@ -58,4 +58,9 @@ describe('app-wide behaviour', () => {
     expect(res.status).toBe(200);
     expect(Object.keys(res.body.paths)).toContain('/api/auth/login');
   });
+
+  it('gives every response a request ID', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+  });
 });

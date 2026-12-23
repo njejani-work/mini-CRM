@@ -81,5 +81,5 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   req.log.error({ err }, 'unhandled error');
   res
     .status(500)
-    .json({ error: { code: 'INTERNAL', message: 'Something went wrong' } });
+    .json({ error: { code: 'INTERNAL', message: 'Something went wrong', requestId: req.id } });
 };

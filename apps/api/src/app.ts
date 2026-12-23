@@ -21,6 +21,7 @@ import { invitationsRouter } from './modules/invitations/invitations.router.js';
 import { tasksRouter } from './modules/tasks/tasks.router.js';
 import { teamRouter } from './modules/team/team.router.js';
 import { serveWebApp } from './web-app.js';
+import { randomUUID } from 'node:crypto';
 
 export const app = express();
 
@@ -37,10 +38,14 @@ app.use(cookieParser());
 app.use(
     pinoHttp({
     enabled: config.NODE_ENV !== 'test',
-    redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'res.headers["set-cookie"]'],  // add
-    autoLogging: { ignore: (req) => req.url === '/api/health' },                                                              // add
-    // The address rate limits use. ...
+    redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'res.headers["set-cookie"]'],  
+    autoLogging: { ignore: (req) => req.url === '/api/health' },                                                              
     customProps: (req) => ({ clientIp: (req as express.Request).ip }),
+    genReqId: (_req, res) => {
+      const id = randomUUID();
+      res.setHeader('X-Request-Id', id);
+      return id;
+    },
   }),
 );
 
