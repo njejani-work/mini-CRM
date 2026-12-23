@@ -40,3 +40,5 @@ apps/api/.windsurf/skills/prisma-*
 
 # Playwright saved sign-ins (session cookies)
 .auth/
+
+.agents/
